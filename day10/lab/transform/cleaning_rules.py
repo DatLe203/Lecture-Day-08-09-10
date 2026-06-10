@@ -20,6 +20,7 @@ ALLOWED_DOC_IDS = frozenset(
         "sla_p1_2026",
         "it_helpdesk_faq",
         "hr_leave_policy",
+        "access_control_sop",  # Bổ sung tài liệu SOP kiểm soát quyền truy cập
     }
 )
 
@@ -77,6 +78,11 @@ def clean_rows(
     4) Quarantine: chunk_text rỗng hoặc effective_date rỗng sau chuẩn hoá.
     5) Loại trùng nội dung chunk_text (giữ bản đầu).
     6) Fix stale refund: policy_refund_v4 chứa '14 ngày làm việc' → 7 ngày.
+
+    Sinh viên bổ sung các quy tắc làm sạch nâng cao:
+    - Rule mới 1: Loại bỏ stale HR policy bằng cách kiểm tra nội dung text chứa '10 ngày phép năm'
+    - Rule mới 2: Phát hiện và đưa vào quarantine các chunk chứa tiền tố rác ('Nội dung không rõ ràng:' hoặc '!!!')
+    - Rule mới 3: Phát hiện và đưa vào quarantine các chunk bị lặp từ bất thường ('làm việc làm việc')
     """
     quarantine: List[Dict[str, Any]] = []
     seen_text: set[str] = set()
@@ -107,6 +113,36 @@ def clean_rows(
                     **raw,
                     "reason": "stale_hr_policy_effective_date",
                     "effective_date_normalized": eff_norm,
+                }
+            )
+            continue
+
+        # Rule mới 1: Content-based HR stale version check (phát hiện bản HR cũ 10 ngày phép)
+        if doc_id == "hr_leave_policy" and "10 ngày phép năm" in text:
+            quarantine.append(
+                {
+                    **raw,
+                    "reason": "stale_hr_policy_text",
+                }
+            )
+            continue
+
+        # Rule mới 2: Junk prefix quarantine (phát hiện tiền tố rác 'Nội dung không rõ ràng' hoặc '!!!')
+        if "Nội dung không rõ ràng:" in text or text.startswith("!!!"):
+            quarantine.append(
+                {
+                    **raw,
+                    "reason": "junk_prefix_content",
+                }
+            )
+            continue
+
+        # Rule mới 3: Word repetition quarantine (phát hiện lặp từ 'làm việc làm việc')
+        if "làm việc làm việc" in text:
+            quarantine.append(
+                {
+                    **raw,
+                    "reason": "word_repetition",
                 }
             )
             continue

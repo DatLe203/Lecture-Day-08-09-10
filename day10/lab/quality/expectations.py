@@ -112,5 +112,38 @@ def run_expectations(cleaned_rows: List[Dict[str, Any]]) -> Tuple[List[Expectati
         )
     )
 
+    # E7 (Mới): không còn tiền tố rác (Nội dung không rõ ràng:, !!!) trong cleaned data
+    bad_prefixes = [
+        r
+        for r in cleaned_rows
+        if "Nội dung không rõ ràng:" in (r.get("chunk_text") or "")
+        or (r.get("chunk_text") or "").startswith("!!!")
+    ]
+    ok7 = len(bad_prefixes) == 0
+    results.append(
+        ExpectationResult(
+            "no_junk_prefix_content",
+            ok7,
+            "halt",
+            f"violations={len(bad_prefixes)}",
+        )
+    )
+
+    # E8 (Mới): không còn lặp từ bất thường (làm việc làm việc) trong cleaned data
+    bad_repeats = [
+        r
+        for r in cleaned_rows
+        if "làm việc làm việc" in (r.get("chunk_text") or "")
+    ]
+    ok8 = len(bad_repeats) == 0
+    results.append(
+        ExpectationResult(
+            "no_word_repetition",
+            ok8,
+            "halt",
+            f"violations={len(bad_repeats)}",
+        )
+    )
+
     halt = any(not r.passed and r.severity == "halt" for r in results)
     return results, halt
