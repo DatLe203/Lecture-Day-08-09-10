@@ -166,6 +166,10 @@ def clean_rows(
                 )
                 fixed_text += " [cleaned: stale_refund_window]"
 
+        # Clean escalation prefix for SLA P1 to avoid semantic retrieval issues (missing Ticket context)
+        if doc_id == "sla_p1_2026" and fixed_text.startswith("Escalation P1:"):
+            fixed_text = fixed_text.replace("Escalation P1:", "Ticket P1 Escalation:")
+
         seq += 1
         cleaned.append(
             {
